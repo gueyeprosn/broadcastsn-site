@@ -29,10 +29,16 @@ async function storeWritable(): Promise<boolean> {
   }
 }
 
+// Résultat gardé 60 s : /contact n'écrit plus sur le disque à chaque affichage.
+const MODE_TTL_MS = 60_000;
+let cached: { mode: IntakeMode; at: number } | null = null;
+
 export async function intakeMode(): Promise<IntakeMode> {
   if (WEBHOOK) return 'webhook';
-  if (await storeWritable()) return 'file';
-  return 'none';
+  if (cached && Date.now() - cached.at < MODE_TTL_MS) return cached.mode;
+  const mode: IntakeMode = (await storeWritable()) ? 'file' : 'none';
+  cached = { mode, at: Date.now() };
+  return mode;
 }
 
 export type IntakeResult = { stored: boolean; via: IntakeMode };
