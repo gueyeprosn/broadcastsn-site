@@ -13,6 +13,8 @@ export const dynamic = 'force-dynamic';
  */
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_PER_WINDOW = 5;
+/** Taille maximale du corps : le message seul est borné à 4000 caractères. */
+const MAX_BODY_BYTES = 32 * 1024;
 const hits = new Map<string, number[]>();
 
 function rateLimited(ip: string): boolean {
@@ -44,9 +46,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (declared > MAX_BODY_BYTES) {
+    return NextResponse.json({ ok: false, message: 'Requête trop volumineuse.' }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+      return NextResponse.json({ ok: false, message: 'Requête trop volumineuse.' }, { status: 413 });
+    }
+    body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ ok: false, message: 'Requête illisible.' }, { status: 400 });
   }
